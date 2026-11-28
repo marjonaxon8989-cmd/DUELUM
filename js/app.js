@@ -1062,7 +1062,7 @@ function startCloud(){
   });
   Cloud.listFollowing(profile.uid).then(ids=>{ myFollowing=new Set(ids); updateBellDot(); }).catch(()=>{});
   if(typeof ADMIN!=='undefined' && ADMIN.uid) Cloud.getUser(ADMIN.uid).then(u=>{ adminProfile=u; updateBellDot(); }).catch(()=>{});
-  refreshOnline(true);
+  setTimeout(()=>refreshOnline(true),2500);     // after this device's own ping has been written
   unsubIncoming=Cloud.watchIncoming(list=>{
     incomingCh=list; updateFriendsBadge();
     if(shownChallengeId && !list.some(c=>c.id===shownChallengeId)) closeModal();
