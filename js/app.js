@@ -95,6 +95,7 @@ function go(id){
   if(id!=='searching'){ clearInterval(searchInterval); clearTimeout(searchTimeout); }
   window.scrollTo(0,0);
   if(id==='rating') renderRating();
+  if(id==='home') refreshOnline();
   if(id==='profile') renderProfile();
   if(id==='friends') renderFriends();
   if(id==='teamBattle'){ if(!room) teamState='hub'; renderTeamContent(); }
@@ -114,15 +115,27 @@ function subjIcon(s,size){ return `<div class="tile" style="background:${s.col}1
 function buildGrid(){
   $('grid').innerHTML=subjects.map((s,i)=>`<button class="subj" style="--i:${i}" onclick="openIntro('${s.k}')">
     ${subjIcon(s)}<div><div class="nm">${esc(s.name)}</div>
-    <div class="on"><span class="livedot"></span><span id="cnt_${s.k}">${s.on.toLocaleString()}</span> ${t('online')}</div></div></button>`).join('');
+    <div class="on">${t('playDuel')} ${icon('chevron',14)}</div></div></button>`).join('');
 }
-// "Players online" drift a little so the grid feels alive (decorative, not a real counter).
-setInterval(()=>{ subjects.forEach(s=>{ s.on=Math.max(50,s.on+Math.round((Math.random()-0.5)*8)); const el=$('cnt_'+s.k); if(el) el.textContent=s.on.toLocaleString(); }); },3500);
+// Real "online now" counter (players whose app pinged in the last ONLINE_MS). Refreshed while home is open.
+let onlineNow=null, onlineAt=0;
+async function refreshOnline(force){
+  if(!Cloud.enabled || !profile) return;
+  if(!force && Date.now()-onlineAt<90000) return paintOnline();
+  onlineAt=Date.now();
+  try{ onlineNow=await Cloud.onlineCount(ONLINE_MS); }catch(e){ console.warn('online count',e); }
+  paintOnline();
+}
+function paintOnline(){
+  const txt = onlineNow==null ? '' : `${fmtNum(Math.max(1,onlineNow))} ${t('onlineNow')}`;
+  ['homeOnline','introOnline'].forEach(id=>{ const el=$(id); if(el){ el.innerHTML = txt?`<span class="livedot"></span> ${txt}`:''; el.style.display=txt?'':'none'; } });
+}
+setInterval(()=>{ if(document.visibilityState==='visible' && $('home') && $('home').classList.contains('active')) refreshOnline(); },30000);
 function openIntro(k){
   pendingSubj=k; const s=subjects.find(x=>x.k===k);
   $('introIc').style.background=s.col+'1f'; $('introIc').style.color=s.col; $('introIc').innerHTML=icon(k,40);
   $('introName').textContent=s.name;
-  $('introOnline').textContent=s.on.toLocaleString()+' '+t('online');
+  paintOnline();
   const L=myLevel(); $('introLevel').innerHTML=`${t('qLevel')}: <b>${t('lvl'+L)}</b>`;
   go('subjIntro');
 }
@@ -482,6 +495,7 @@ function openUserMore(){
       <div class="listrow" onclick="closeModal();toggleFollow('${u.uid}',${upFollowing?1:0})">${icon(upFollowing?'userCheck':'userPlus',20)}<span>${upFollowing?t('unfollowBtn'):t('followBtn')}</span></div>
       ${fs==='friend'?`<div class="listrow" onclick="closeModal();openChallenge('${u.uid}')">${icon('swords',20)}<span>${t('challengeTitle')}</span></div>`:''}
       <div class="listrow" onclick="closeModal();copyId('${esc(u.id)}')">${icon('copy',20)}<span>${t('copyId')}</span></div>
+      <div class="listrow danger" onclick="openReport()">${icon('flag',20)}<span>${t('repBtn')}</span></div>
     </div><button class="btn ghost" style="margin-top:8px" onclick="closeModal()">${t('cancel')}</button>`);
 }
 function copyId(id){ if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(id).then(()=>toast(t('copied'))); else prompt('ID',id); }
@@ -727,6 +741,8 @@ function toggleMenu(open){ $('menuOverlay').classList.toggle('on',open); }
 function toggleSub(id){ const el=$(id); document.querySelectorAll('.msub').forEach(m=>{ if(m.id!==id) m.classList.remove('on'); }); el.classList.toggle('on'); }
 function applyLinks(){ document.querySelectorAll('[data-link]').forEach(a=>{ a.href=TG.links[a.dataset.link]||'#'; }); $('tgChannelBtn').href=TG.links.channel; }
 const BELL_EVERY=12*3600*1000;   // the subscribe reminders come back every 12 hours
+let adminProfile=null;
+function needsAdminFollow(){ return !!(adminProfile && profile && typeof ADMIN!=='undefined' && profile.uid!==ADMIN.uid && !myFollowing.has(ADMIN.uid)); }
 function bellItems(){
   const items=[];
   const reqs=friendsState.filter(f=>f.incoming).length;
@@ -738,8 +754,7 @@ function bellItems(){
   if(Cloud.enabled && profile && !profile.tgUsername && tgEnabled()) items.push({ic:'send',col:'#229ed9',title:t('tgLinkTitle'),sub:t('tgLinkSub'),on:"closeBell();startTgLink()"});
   items.push({ic:'megaphone',col:'#229ed9',title:t('bellChannel'),sub:t('bellChannelSub'),href:TG.links.channel});
   items.push({ic:'play',col:'#ff0000',title:t('bellYoutube'),sub:t('bellYoutubeSub'),href:TG.links.youtube});
-  items.push({ic:'bot',col:'#2aabee',title:t('bellBot'),sub:t('bellBotSub'),href:TG.links.bot});
-  if(TG.links.sinftest) items.push({ic:'check',col:'#10b981',title:t('bellSinftest'),sub:t('bellSinftestSub'),href:TG.links.sinftest});
+  if(TG.links.sinftest) items.push({ic:'bot',col:'#2aabee',title:t('tgBot'),sub:'@sinftest_bot',href:TG.links.sinftest});
   return items;
 }
 function openBell(refresh){
@@ -753,7 +768,9 @@ function openBell(refresh){
     const isNew=f.at>(refresh?(openBell._seen||seen):seen);
     return `<div class="bellitem${isNew?' new':''}" onclick="closeBell();openUser('${f.from}')" style="cursor:pointer"><div class="av">${avatarHtml(u)}</div>
       <div class="bt"><b>${nameHtml(u)}</b><span>${t('followedYou')} · ${timeShort(f.at)}</span></div>${followPill(f.from)}</div>`; }).join('');
-  $('bellList').innerHTML=(fol?`<div class="secTitle" style="margin:6px 0">${t('newFollowers')}</div>${fol}<div class="secTitle" style="margin:14px 0 6px">${t('notifications')}</div>`:'')+items.join('');
+  const adm = needsAdminFollow() ? `<div class="bellitem admfollow" onclick="closeBell();openUser('${ADMIN.uid}')" style="cursor:pointer"><div class="av">${avatarHtml(adminProfile)}</div>
+      <div class="bt"><b>${nameHtml(adminProfile)}</b><span>${t('followAdminSub')}</span></div>${followPill(ADMIN.uid)}</div>` : '';
+  $('bellList').innerHTML=adm+(fol?`<div class="secTitle" style="margin:6px 0">${t('newFollowers')}</div>${fol}<div class="secTitle" style="margin:14px 0 6px">${t('notifications')}</div>`:'')+items.join('');
   if(!refresh){ openBell._seen=seen; $('bellOverlay').classList.add('on'); }
   // "seen" = now, or the newest follower time if the server clock is ahead of this phone
   Store.setBellSeen(Math.max(Date.now(), ...followFeed.map(f=>f.at||0))); updateBellDot();
@@ -763,7 +780,8 @@ function updateBellDot(){
   const due = Date.now()-Store.getBellSeen()>BELL_EVERY;
   const seen=Store.getBellSeen();
   const pending = incomingCh.length || friendsState.some(f=>f.incoming) || (typeof chatsState!=='undefined' && chatsState.some(c=>c.unread))
-    || (typeof followFeed!=='undefined' && followFeed.some(f=>f.at>seen)) || supAnswered()>0;
+    || (typeof followFeed!=='undefined' && followFeed.some(f=>f.at>seen)) || supAnswered()>0
+    || (needsAdminFollow() && Date.now()-seen>6*3600*1000);      // 'follow the admin' comes back every 6 h until followed
   $('bellDot').classList.toggle('on', !!(due||pending));
 }
 setInterval(updateBellDot,60000);
@@ -961,9 +979,25 @@ async function syncSeen(){
     Object.keys(behind).forEach(subj=>Cloud.seenAdd(subj,null,behind[subj]));
   }catch(e){ console.warn('seen sync',e); }
 }
+/* ---------- complaints about a player ---------- */
+const REP_REASONS=['insult','spam','cheat','image','other'];
+let repReason='insult';
+function openReport(){
+  if(!upUser) return; const u=upUser; repReason='insult';
+  openModal(`<div class="brandmark big" style="margin:0 auto 12px;background:linear-gradient(135deg,#e5484d,#f97316)">${icon('flag',26)}</div>
+    <h2>${t('repTitle')}</h2><p class="muted small" style="margin-top:4px">${nameHtml(u)} · ID ${esc(u.id)}</p>
+    <div class="repReasons">${REP_REASONS.map(r=>`<button class="supcat${r===repReason?' on':''}" style="--c:#e5484d" onclick="repReason='${r}';document.querySelectorAll('.repReasons .supcat').forEach(b=>b.classList.toggle('on',b.dataset.r===repReason))" data-r="${r}"><span>${t('rep_'+r)}</span></button>`).join('')}</div>
+    <textarea class="field supText" id="repText" maxlength="500" style="height:90px;margin-top:10px" placeholder="${t('repPh')}"></textarea>
+    <div class="row2"><button class="btn outline" onclick="closeModal()">${t('cancel')}</button><button class="btn primary" id="repSend" style="background:#e5484d" onclick="sendReport()">${t('supSend')}</button></div>`);
+}
+async function sendReport(){
+  if(!upUser) return; $('repSend').disabled=true;
+  try{ await Cloud.sendReport(upUser,repReason,$('repText').value.trim()); closeModal(); toast(t('repSent')); }
+  catch(e){ $('repSend').disabled=false; toast(cloudErrText(e)); }
+}
 /* ---------- messages to the admin ---------- */
 const SUP_CATS=[['idea','bulb','#d4a017'],['bug','flag','#e5484d'],['question','info','#6c4bf4'],['other','chat','#0e9f9a']];
-let supCat='idea', myRequests=[], unsubReq=null, adminReqs=[];
+let supCat='idea', myRequests=[], unsubReq=null, adminReqs=[], adminReps=[];
 // replies the player has not looked at yet (cleared when the 'Adminga yozish' page is opened)
 function supSeenAt(){ try{ return +localStorage.getItem('duel_supSeen')||0; }catch(e){ return 0; } }
 function supAnswered(){ const seen=supSeenAt(); return myRequests.filter(r=>r.status==='answered' && r.repliedAt>seen).length; }
@@ -1015,7 +1049,7 @@ function startCloud(){
   Cloud.touch(); if(!startCloud._vis){ startCloud._vis=1;
     document.addEventListener('visibilitychange',()=>{ if(!Cloud.enabled||!profile) return; document.visibilityState==='visible'?Cloud.touch():Cloud.away(); });
     window.addEventListener('pagehide',()=>{ if(Cloud.enabled&&profile){ Cloud.away(); Cloud.seenFlush(); } }); }
-  clearInterval(startCloud._hb); startCloud._hb=setInterval(()=>{ if(document.visibilityState==='visible') Cloud.touch(); },120000);
+  clearInterval(startCloud._hb); startCloud._hb=setInterval(()=>{ if(document.visibilityState==='visible') Cloud.touch(); },150000);
   updateAdminUi(); checkAdminVerification();
   if(unsubFollowFeed) unsubFollowFeed();
   let feedFirst=true;
@@ -1026,7 +1060,9 @@ function startCloud(){
     fresh.forEach(f=>{ const u=friendUsers[f.from]; if(u) toast(u.name+' '+u.surname+' '+t('followedYou')); });
     updateBellDot(); if($('bellOverlay').classList.contains('on')) openBell(true);
   });
-  Cloud.listFollowing(profile.uid).then(ids=>{ myFollowing=new Set(ids); }).catch(()=>{});
+  Cloud.listFollowing(profile.uid).then(ids=>{ myFollowing=new Set(ids); updateBellDot(); }).catch(()=>{});
+  if(typeof ADMIN!=='undefined' && ADMIN.uid) Cloud.getUser(ADMIN.uid).then(u=>{ adminProfile=u; updateBellDot(); }).catch(()=>{});
+  refreshOnline(true);
   unsubIncoming=Cloud.watchIncoming(list=>{
     incomingCh=list; updateFriendsBadge();
     if(shownChallengeId && !list.some(c=>c.id===shownChallengeId)) closeModal();
@@ -1253,7 +1289,7 @@ function chatOpenProfile(){ if(chatOther) openUser(chatOther); }
    Firestore rules give that account read access to everything it shows here.
    Passwords are NOT shown: Firebase stores them one-way hashed; nobody can read them. */
 let adminUsers=[], adminFilter='online', adminQuery='', adminSel=null;
-const ONLINE_MS=3*60000;
+const ONLINE_MS=5*60000;      // online = the app pinged within 5 min (heartbeat every 2.5 min)
 function isOnline(u){ return !u.away && u.lastSeen && Date.now()-u.lastSeen<ONLINE_MS; }
 function ago(ms){
   if(!ms) return '—'; const d=Math.max(0,Date.now()-ms), m=Math.floor(d/60000);
@@ -1294,7 +1330,7 @@ async function openAdmin(){
   toggleMenu(false);
   if(!Cloud.isAdmin()){ checkAdminVerification(); return; }
   go('admin'); $('adminList').innerHTML='<div class="note">…</div>';
-  try{ [adminUsers,adminReqs]=await Promise.all([Cloud.adminUsers(),Cloud.adminRequests().catch(e=>{ console.warn(e); return []; })]); }catch(e){ $('adminList').innerHTML=`<div class="note">${cloudErrText(e)}</div>`; return; }
+  try{ [adminUsers,adminReqs,adminReps]=await Promise.all([Cloud.adminUsers(),Cloud.adminRequests().catch(e=>{ console.warn(e); return []; }),Cloud.adminReports().catch(e=>{ console.warn(e); return []; })]); }catch(e){ $('adminList').innerHTML=`<div class="note">${cloudErrText(e)}</div>`; return; }
   renderAdmin(true);
 }
 function renderAdmin(animate){
@@ -1306,7 +1342,9 @@ function renderAdmin(animate){
   if(animate) countUp($('adminStats'));
   const newReq=adminReqs.filter(r=>r.status==='new').length; $('admReqBadge').textContent=newReq||''; $('admReqBadge').style.display=newReq?'':'none';
   $('adminSearchBox').style.display='';
-  if(adminFilter==='requests'){ document.querySelectorAll('#adminTabs button').forEach(b=>b.classList.toggle('on',b.dataset.f==='requests')); renderAdminRequests(); return; }
+  const newRep=adminReps.filter(r=>r.status==='new').length; $('admRepBadge').textContent=newRep||''; $('admRepBadge').style.display=newRep?'':'none';
+  paintAdminHero(online.length);
+  if(adminFilter==='requests'||adminFilter==='reports'){ document.querySelectorAll('#adminTabs button').forEach(b=>b.classList.toggle('on',b.dataset.f===adminFilter)); adminFilter==='requests'?renderAdminRequests():renderAdminReports(); return; }
   document.querySelectorAll('#adminTabs button').forEach(b=>b.classList.toggle('on',b.dataset.f===adminFilter));
   let list = adminFilter==='online' ? online : adminUsers.slice();
   const q=adminQuery.trim().toLowerCase();
@@ -1330,6 +1368,31 @@ function renderAdminRequests(){
         ${r.status==='new'?`<button class="pill soft" onclick="adminSeenReq('${r.id}')">${t('st_seen')}</button>`:''}
         <button class="pill soft" onclick="adminDelReq('${r.id}')" aria-label="delete">${icon('x',14)}</button></div></div>`).join('')
     : `<div class="note">${t('supNone')}</div>`;
+}
+function renderAdminReports(){
+  const q=adminQuery.trim().toLowerCase();
+  let list=adminReps.slice(); if(q) list=list.filter(r=>(r.fromName+' '+r.targetName+' '+r.text+' '+r.targetId).toLowerCase().includes(q));
+  $('adminList').innerHTML = list.length ? list.map((r,i)=>`<div class="reqcard admin report ${r.status}" style="--i:${Math.min(i,20)}">
+      <div class="reqhead"><span class="repwho"><b class="tap" onclick="openAdminUser('${r.target}')">${esc(r.targetName)}</b> <span class="muted small">ID ${esc(r.targetId)}</span></span>${statusChip(r.status==='new'?'new':r.status==='done'?'answered':'seen').replace(/>[^<]*</,'>'+t('rs_'+r.status)+'<')}</div>
+      <div class="reqhead"><span class="catchip" style="--c:#e5484d">${icon('flag',13)} ${t('rep_'+r.reason)}</span><span class="muted small">${timeShort(r.at)}</span></div>
+      ${r.text?`<div class="reqtext">${esc(r.text)}</div>`:''}
+      <div class="muted small" style="margin-top:6px">${t('repFrom')}: <span class="tap" onclick="openAdminUser('${r.from}')">${esc(r.fromName)}</span></div>
+      <div class="reqactions">
+        ${r.status==='new'?`<button class="pill soft" onclick="adminRepStatus('${r.id}','seen')">${t('rs_seen')}</button>`:''}
+        ${r.status!=='done'?`<button class="pill" onclick="adminRepStatus('${r.id}','done')">${t('rs_done')}</button>`:''}
+        <button class="pill soft" onclick="adminDelRep('${r.id}')" aria-label="delete">${icon('x',14)}</button></div></div>`).join('')
+    : `<div class="note">${t('repNone')}</div>`;
+}
+async function adminRepStatus(id,st){ try{ await Cloud.adminReportStatus(id,st); const r=adminReps.find(x=>x.id===id); if(r) r.status=st; renderAdmin(); }catch(e){ toast(cloudErrText(e)); } }
+async function adminDelRep(id){ if(!confirm(t('supDelQ'))) return; try{ await Cloud.adminDeleteReport(id); adminReps=adminReps.filter(x=>x.id!==id); renderAdmin(); }catch(e){ toast(cloudErrText(e)); } }
+// animated header of the admin panel: greeting, live clock, online pulse
+function paintAdminHero(onl){
+  const el=$('adminHero'); if(!el) return;
+  el.querySelector('.ahName').textContent=(profile&&profile.name)||'Admin';
+  el.querySelector('.ahOnl').textContent=fmtNum(onl);
+  clearInterval(paintAdminHero._t);
+  const tick=()=>{ const c=el.querySelector('.ahClock'); if(c) c.textContent=new Date().toLocaleTimeString('ru-RU'); };
+  tick(); paintAdminHero._t=setInterval(()=>{ if(!$('admin').classList.contains('active')) return clearInterval(paintAdminHero._t); tick(); },1000);
 }
 async function adminReplyReq(id){ const v=$('rep_'+id).value.trim(); if(!v) return;
   try{ await Cloud.adminReply(id,v); const r=adminReqs.find(x=>x.id===id); if(r){ r.reply=v; r.status='answered'; } renderAdmin(); toast(t('supReplied')); }catch(e){ toast(cloudErrText(e)); } }
@@ -1405,7 +1468,7 @@ function hideSplash(){
   const sp=$('splash'); if(!sp || sp.classList.contains('hide')) return;
   sp.classList.add('hide'); setTimeout(()=>sp.remove(),700);
 }
-setTimeout(hideSplash,2700);                       // the intro plays once per visit
+setTimeout(hideSplash,2800);                       // the intro plays once per visit
 function boot(){
   hydrateIcons(); applyThemeIcons(); applyLinks();
   const savedLang=Store.getLang(); if(savedLang && I18N[savedLang]) lang=savedLang;

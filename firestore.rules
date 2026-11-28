@@ -87,6 +87,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt']);
       allow delete: if isAdmin();
     }
+    // complaints about other players: only the admin reads and handles them
+    match /reports/{rid} {
+      allow read: if isAdmin() || (signedIn() && resource.data.from == me());
+      allow create: if signedIn() && request.resource.data.from == me()
+        && request.resource.data.target is string && request.resource.data.target != me()
+        && request.resource.data.keys().hasOnly(['from', 'fromName', 'target', 'targetName', 'targetId', 'reason', 'text', 'status', 'createdAt'])
+        && request.resource.data.reason in ['insult', 'spam', 'cheat', 'image', 'other']
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.status == 'new';
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin();
+    }
     // phone number of each user: only the owner and the admin can read it
     match /private/{uid} {
       allow read: if signedIn() && (me() == uid || isAdmin());

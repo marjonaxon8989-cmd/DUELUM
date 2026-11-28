@@ -128,7 +128,7 @@ const Cloud = (function(){
     if(!digits) return;
     db.collection('private').doc(uid).get().then(s=>{ if(!s.exists||!s.data().phone) db.collection('private').doc(uid).set({phone:'+'+digits,updatedAt:FV.serverTimestamp()},{merge:true}).catch(()=>{}); }).catch(()=>{});
   }
-  function recordLogin(){ db.collection('users').doc(uid).update({logins:FV.increment(1),lastLogin:FV.serverTimestamp(),lastSeen:FV.serverTimestamp(),away:false}).catch(()=>{}); }
+  function recordLogin(){ db.collection('users').doc(uid).update({logins:FV.increment(1),lastLogin:FV.serverTimestamp(),lastSeen:FV.serverTimestamp(),ping:FV.serverTimestamp(),away:false}).catch(()=>{}); }
   async function allocatePublicId(){
     // ids/{id} can only be CREATED (rules forbid overwrite), so a taken ID fails and we retry.
     for(let i=0;i<8;i++){
@@ -189,7 +189,7 @@ const Cloud = (function(){
       return p;
     },
     /* ----- presence & admin ----- */
-    touch(){ if(uid) db.collection('users').doc(uid).update({lastSeen:FV.serverTimestamp(),away:false}).catch(()=>{}); },
+    touch(){ if(uid) db.collection('users').doc(uid).update({lastSeen:FV.serverTimestamp(),ping:FV.serverTimestamp(),away:false}).catch(()=>{}); },
     // ---- messages to the admin (requests/{id}) ----
     sendRequest(cat,text){
       return db.collection('requests').add({from:uid,name:current.name,surname:current.surname,publicId:current.id||'',
@@ -221,7 +221,23 @@ const Cloud = (function(){
     },
     seenClear(subj){ if(!uid) return; seenPending[subj]=[]; db.collection('seen').doc(uid).set({[subj]:[]},{merge:true}).catch(()=>{}); },
     // tab hidden / closed / phone locked → shown offline right away
-    away(){ if(uid) db.collection('users').doc(uid).update({away:true}).catch(()=>{}); },
+    away(){ if(uid) db.collection('users').doc(uid).update({away:true,ping:firebase.firestore.Timestamp.fromMillis(0)}).catch(()=>{}); },
+    // REAL number of players online now: everyone whose app pinged in the last few minutes.
+    // Uses a server-side count (1 read per 1000 players) when the SDK supports it.
+    async onlineCount(windowMs){
+      const q=db.collection('users').where('ping','>',firebase.firestore.Timestamp.fromMillis(Date.now()-windowMs));
+      if(typeof q.count==='function'){ try{ const s=await q.count().get(); const n=s.data().count; if(typeof n==='number') return n; }catch(e){ console.warn('count()',e); } }
+      const s=await q.limit(300).get(); return s.size;
+    },
+    // ---- complaints about other players (reports/{id}) ----
+    sendReport(target,reason,text){
+      return db.collection('reports').add({from:uid,fromName:current.name+' '+current.surname,
+        target:target.uid,targetName:(target.name||'')+' '+(target.surname||''),targetId:target.id||'',
+        reason,text:text||'',status:'new',createdAt:FV.serverTimestamp()});
+    },
+    async adminReports(){ const s=await db.collection('reports').orderBy('createdAt','desc').limit(300).get(); return s.docs.map(d=>reqRow(d)); },
+    adminReportStatus(id,status){ return db.collection('reports').doc(id).update({status}); },
+    adminDeleteReport(id){ return db.collection('reports').doc(id).delete(); },
     gamePlayed(){ if(uid) db.collection('users').doc(uid).update({'stats.games':FV.increment(1)}).catch(()=>{}); },
     isAdmin(){ return isAdminUser(auth&&auth.currentUser); },
     adminEmail(){ return typeof ADMIN!=='undefined'?ADMIN.email:''; },
