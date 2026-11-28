@@ -227,7 +227,7 @@ const Cloud = (function(){
     async onlineCount(windowMs){
       const q=db.collection('users').where('ping','>',firebase.firestore.Timestamp.fromMillis(Date.now()-windowMs));
       if(typeof q.count==='function'){ try{ const s=await q.count().get(); const n=s.data().count; if(typeof n==='number') return n; }catch(e){ console.warn('count()',e); } }
-      const s=await q.limit(300).get(); return s.size;
+      const s=await q.limit(300).get(); return typeof s.size==='number' ? s.size : s.docs.length;
     },
     // ---- complaints about other players (reports/{id}) ----
     sendReport(target,reason,text){

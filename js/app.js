@@ -127,7 +127,7 @@ async function refreshOnline(force){
   paintOnline();
 }
 function paintOnline(){
-  const txt = onlineNow==null ? '' : `${fmtNum(Math.max(1,onlineNow))} ${t('onlineNow')}`;
+  const txt = typeof onlineNow!=='number' || isNaN(onlineNow) ? '' : `${fmtNum(Math.max(1,onlineNow))} ${t('onlineNow')}`;
   ['homeOnline','introOnline'].forEach(id=>{ const el=$(id); if(el){ el.innerHTML = txt?`<span class="livedot"></span> ${txt}`:''; el.style.display=txt?'':'none'; } });
 }
 setInterval(()=>{ if(document.visibilityState==='visible' && $('home') && $('home').classList.contains('active')) refreshOnline(); },30000);
