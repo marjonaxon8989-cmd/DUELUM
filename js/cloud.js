@@ -225,9 +225,21 @@ const Cloud = (function(){
     // REAL number of players online now: everyone whose app pinged in the last few minutes.
     // Uses a server-side count (1 read per 1000 players) when the SDK supports it.
     async onlineCount(windowMs){
+      // Server-side COUNT through the Firestore REST API (the compat SDK has no count()):
+      // costs 1 document read per 1000 players, so it stays cheap even with many users.
+      try{
+        const tok=await auth.currentUser.getIdToken();
+        const body={structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'users'}],
+          where:{fieldFilter:{field:{fieldPath:'ping'},op:'GREATER_THAN',value:{timestampValue:new Date(Date.now()-windowMs).toISOString()}}}},
+          aggregations:[{alias:'n',count:{}}]}};
+        const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents:runAggregationQuery`,
+          {method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify(body)});
+        if(r.ok){ const j=await r.json(); const v=j&&j[0]&&j[0].result&&j[0].result.aggregateFields&&j[0].result.aggregateFields.n;
+          if(v && v.integerValue!=null) return +v.integerValue; }
+      }catch(e){ console.warn('online count (REST)',e); }
+      // fallback: a small capped query (shows at most 50)
       const q=db.collection('users').where('ping','>',firebase.firestore.Timestamp.fromMillis(Date.now()-windowMs));
-      if(typeof q.count==='function'){ try{ const s=await q.count().get(); const n=s.data().count; if(typeof n==='number') return n; }catch(e){ console.warn('count()',e); } }
-      const s=await q.limit(300).get(); return typeof s.size==='number' ? s.size : s.docs.length;
+      const s=await q.limit(50).get(); return typeof s.size==='number' ? s.size : s.docs.length;
     },
     // ---- complaints about other players (reports/{id}) ----
     sendReport(target,reason,text){
