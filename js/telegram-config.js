@@ -20,6 +20,7 @@ const TG = {
     channel: 'https://t.me/duelum',
     bot: 'https://t.me/duelum_bot',
     youtube: 'https://www.youtube.com/@shoooxe',
-    support: 'https://t.me/U7BBEK'
+    support: 'https://t.me/U7BBEK',
+    sinftest: 'https://t.me/sinftest_bot'            // second bot: class tests
   }
 };

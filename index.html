@@ -16,11 +16,19 @@
 <body>
 <!-- INTRO SPLASH: animated DUELUM wordmark on every visit (≈2 s, skipped on reduced motion) -->
 <div id="splash" aria-hidden="true">
-  <div class="sp-glow"></div>
-  <div class="sp-mark"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg></div>
-  <div class="sp-word"><span>D</span><span>U</span><span>E</span><span>L</span><span>U</span><span>M</span></div>
-  <div class="sp-line"></div>
-  <div class="sp-tag">BILIMLAR DUELI</div>
+  <div class="sp-glow"></div><div class="sp-stars"></div>
+  <div class="sp-stage">
+    <div class="sp-clash">
+      <div class="sp-rings"><i></i><i></i><i></i></div>
+      <div class="sp-sparks"><i style="--a:0deg;--d:120px"></i><i style="--a:22deg;--d:157px"></i><i style="--a:45deg;--d:124px"></i><i style="--a:67deg;--d:161px"></i><i style="--a:90deg;--d:128px"></i><i style="--a:112deg;--d:165px"></i><i style="--a:135deg;--d:132px"></i><i style="--a:157deg;--d:169px"></i><i style="--a:180deg;--d:136px"></i><i style="--a:202deg;--d:173px"></i><i style="--a:225deg;--d:140px"></i><i style="--a:247deg;--d:177px"></i><i style="--a:270deg;--d:144px"></i><i style="--a:292deg;--d:181px"></i><i style="--a:315deg;--d:148px"></i><i style="--a:337deg;--d:185px"></i></div>
+      <div class="sp-blade l"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg></div>
+      <div class="sp-blade r"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg></div>
+      <div class="sp-flash"></div>
+    </div>
+    <div class="sp-word"><span>D</span><span>U</span><span>E</span><span>L</span><span>U</span><span>M</span></div>
+    <div class="sp-tag">BILIMLAR DUELI</div>
+    <div class="sp-bar"><i></i></div>
+  </div>
 </div>
 <div id="bgfx" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><span class="gridfx"></span></div>
 <div id="app">
@@ -34,8 +42,8 @@
 </div>
 
 <!-- LANGUAGE -->
-<div class="screen center-screen" id="lang">
-  <div class="brandmark big"><i data-icon="swords" data-size="30"></i></div>
+<div class="screen center-screen authfx" id="lang">
+  <div class="heroLogo"><div class="orbit"><span style="--k:0"><i data-icon="math" data-size="18"></i></span><span style="--k:1"><i data-icon="hist" data-size="18"></i></span><span style="--k:2"><i data-icon="geo" data-size="18"></i></span><span style="--k:3"><i data-icon="chem" data-size="18"></i></span><span style="--k:4"><i data-icon="eng" data-size="18"></i></span><span style="--k:5"><i data-icon="bio" data-size="18"></i></span></div><div class="brandmark big"><i data-icon="swords" data-size="30"></i></div></div>
   <h1 class="wordmark">DUELUM</h1>
   <p class="muted">Tilni tanlang · Choose language · Выберите язык</p>
   <div class="stack">
@@ -46,8 +54,8 @@
 </div>
 
 <!-- AUTH CHOICE -->
-<div class="screen center-screen" id="authChoice">
-  <div class="brandmark big"><i data-icon="swords" data-size="30"></i></div>
+<div class="screen center-screen authfx" id="authChoice">
+  <div class="heroLogo"><div class="orbit"><span style="--k:0"><i data-icon="math" data-size="18"></i></span><span style="--k:1"><i data-icon="hist" data-size="18"></i></span><span style="--k:2"><i data-icon="geo" data-size="18"></i></span><span style="--k:3"><i data-icon="chem" data-size="18"></i></span><span style="--k:4"><i data-icon="eng" data-size="18"></i></span><span style="--k:5"><i data-icon="bio" data-size="18"></i></span></div><div class="brandmark big"><i data-icon="swords" data-size="30"></i></div></div>
   <h1 class="wordmark">DUELUM</h1>
   <p class="muted" data-i18n="subjSub">Bilimingizni sinang va raqiblar bilan bellashing</p>
   <div class="stack">
@@ -57,7 +65,7 @@
 </div>
 
 <!-- AUTH FORM (a real <form> so browsers offer to save the password) -->
-<div class="screen center-screen" id="authForm">
+<div class="screen center-screen authfx" id="authForm">
   <h2 id="authTitle" class="title-lg">Ro'yxatdan o'tish</h2>
   <form class="stack" id="authFormEl" autocomplete="on" onsubmit="event.preventDefault();submitAuth()">
     <input class="field" id="f_name" name="given-name" autocomplete="given-name" data-i18n-ph="name" placeholder="Ism" maxlength="30">
@@ -278,13 +286,30 @@
   <div class="tabs" id="adminTabs">
     <button class="on" data-f="online" onclick="adminSetFilter('online')" data-i18n="admOnline">Onlayn</button>
     <button data-f="all" onclick="adminSetFilter('all')" data-i18n="admAll">Hammasi</button>
+    <button data-f="requests" onclick="adminSetFilter('requests')"><span data-i18n="admRequests">Murojaatlar</span> <i class="tabbadge" id="admReqBadge"></i></button>
   </div>
-  <div class="searchbox"><i data-icon="search" data-size="18"></i><input data-i18n-ph="admSearchPh" placeholder="Ism, ID..." oninput="adminSearch(this.value)"></div>
+  <div class="searchbox" id="adminSearchBox"><i data-icon="search" data-size="18"></i><input data-i18n-ph="admSearchPh" placeholder="Ism, ID..." oninput="adminSearch(this.value)"></div>
   <div class="urows" id="adminList"></div>
   <div class="list" style="margin-top:18px">
     <div class="listrow" onclick="Cloud.sendAdminReset().then(()=>toast(t('resetSent')+' '+ADMIN.email)).catch(e=>toast(cloudErrText(e)))"><i data-icon="lock"></i><span data-i18n="admResetMail">Parolni Gmail orqali o'zgartirish</span></div>
     <div class="listrow" onclick="adminHideFollowers(!profile.hideFollowers)"><i data-icon="eyeOff"></i><span data-i18n="admHideFollowers">Obunachilarimni yashirish / ko'rsatish</span></div>
     <div class="listrow" onclick="adminToggleVerified(profile.uid,profile.verified?1:0)"><i data-icon="check"></i><span data-i18n="admMyBadge">Tasdiqlangan belgim (yoqish / o'chirish)</span></div>
+  </div>
+</div>
+<div class="screen" id="support">
+  <header class="appbar">
+    <button class="iconbtn" onclick="go('home')"><i data-icon="back"></i></button>
+    <b class="appbar-title" data-i18n="supWrite">Adminga yozish</b>
+    <span class="iconbtn ghostspace"></span>
+  </header>
+  <div class="pad">
+    <div class="supHero"><div class="brandmark big"><i data-icon="chat" data-size="28"></i></div>
+      <div><b data-i18n="supTitle">Taklif, savol yoki muammo?</b><p class="muted small" data-i18n="supSub">Yozing — xabaringiz to'g'ridan-to'g'ri adminga boradi.</p></div></div>
+    <div class="supCats" id="supCats"></div>
+    <textarea class="field supText" id="supText" maxlength="1000" data-i18n-ph="supPh" placeholder="Xabaringizni yozing..." oninput="$('supCount').textContent=this.value.length+'/1000'"></textarea>
+    <div class="supRow"><span class="muted small" id="supCount">0/1000</span><button class="btn primary sm" id="supSend" onclick="sendSupport()"><i data-icon="send" data-size="16"></i><span data-i18n="supSend">Yuborish</span></button></div>
+    <div class="secTitle" style="margin-left:0" data-i18n="supMine">Mening murojaatlarim</div>
+    <div id="supList"></div>
   </div>
 </div>
 <div class="screen" id="adminUser">
@@ -427,11 +452,13 @@
     </div>
     <div class="mrow adminOnly" style="display:none" onclick="openAdmin()"><i data-icon="shield"></i><span data-i18n="adminPanel">Admin panel</span></div>
     <div class="mrow" onclick="toggleMenu(false);go('chats')"><i data-icon="send"></i><span data-i18n="messages">Xabarlar</span></div>
+    <div class="mrow" onclick="toggleMenu(false);openSupport()"><i data-icon="chat"></i><span data-i18n="supWrite">Adminga yozish</span><i class="nbadge mbadge" id="supBadge" style="display:none"></i></div>
     <div class="mrow" onclick="toggleMenu(false);go('calculator')"><i data-icon="calc"></i><span data-i18n="calcTitle">Kalkulyator</span></div>
     <div class="mrow" onclick="toggleMenu(false);go('premium')"><i data-icon="crown"></i><span data-i18n="premiumTitle">Premium</span></div>
     <div class="mdiv"></div>
     <a class="mrow" data-link="channel" target="_blank" rel="noopener"><i data-icon="megaphone"></i><span data-i18n="tgChannel">Telegram kanal</span></a>
     <a class="mrow" data-link="bot" target="_blank" rel="noopener"><i data-icon="bot"></i><span data-i18n="tgBot">Telegram bot</span></a>
+    <a class="mrow" data-link="sinftest" target="_blank" rel="noopener"><i data-icon="bot"></i><span data-i18n="sinftestBot">Sinf test boti</span></a>
     <a class="mrow" data-link="youtube" target="_blank" rel="noopener"><i data-icon="play"></i><span>YouTube</span></a>
     <a class="mrow" data-link="support" target="_blank" rel="noopener"><i data-icon="chat"></i><span data-i18n="menuSupport">Qo'llab-quvvatlash</span></a>
     <div class="mdiv"></div>

@@ -74,6 +74,19 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == uid;
       allow delete: if false;
     }
+    // messages from players to the admin: the author and the admin can read them,
+    // only the admin can answer / mark / delete.
+    match /requests/{rid} {
+      allow read: if signedIn() && (resource.data.from == me() || isAdmin());
+      allow create: if signedIn() && request.resource.data.from == me()
+        && request.resource.data.keys().hasOnly(['from', 'name', 'surname', 'publicId', 'cat', 'text', 'status', 'reply', 'createdAt'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && request.resource.data.cat in ['idea', 'bug', 'question', 'other']
+        && request.resource.data.status == 'new' && request.resource.data.reply == '';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt']);
+      allow delete: if isAdmin();
+    }
     // phone number of each user: only the owner and the admin can read it
     match /private/{uid} {
       allow read: if signedIn() && (me() == uid || isAdmin());

@@ -42,6 +42,7 @@ const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
 const Cloud = (function(){
   const enabled = typeof FIREBASE_CONFIG !== 'undefined' && !!FIREBASE_CONFIG && !!FIREBASE_CONFIG.projectId;
+  const reqRow=d=>{ const x=d.data(); return {id:d.id,...x,at:x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():Date.now(),repliedAt:x.repliedAt&&x.repliedAt.toMillis?x.repliedAt.toMillis():0}; };
   let auth=null, db=null, FV=null, uid=null, unsubMe=null, onProfileCb=null, current=null, seenPending={}, seenTimer=null;
   const userCache={}; // uid -> {data, ts}
 
@@ -189,6 +190,23 @@ const Cloud = (function(){
     },
     /* ----- presence & admin ----- */
     touch(){ if(uid) db.collection('users').doc(uid).update({lastSeen:FV.serverTimestamp(),away:false}).catch(()=>{}); },
+    // ---- messages to the admin (requests/{id}) ----
+    sendRequest(cat,text){
+      return db.collection('requests').add({from:uid,name:current.name,surname:current.surname,publicId:current.id||'',
+        cat,text,status:'new',reply:'',createdAt:FV.serverTimestamp()});
+    },
+    watchMyRequests(cb){
+      return db.collection('requests').where('from','==',uid).onSnapshot(s=>{
+        cb(s.docs.map(d=>reqRow(d)).sort((a,b)=>b.at-a.at));
+      },e=>console.warn('requests',e));
+    },
+    async adminRequests(){
+      const s=await db.collection('requests').orderBy('createdAt','desc').limit(300).get();
+      return s.docs.map(d=>reqRow(d));
+    },
+    adminReply(id,reply){ return db.collection('requests').doc(id).update({reply,status:'answered',repliedAt:FV.serverTimestamp()}); },
+    adminSeenRequest(id){ return db.collection('requests').doc(id).update({status:'seen'}); },
+    adminDeleteRequest(id){ return db.collection('requests').doc(id).delete(); },
     // ---- questions already seen (one doc per player: {subject: [ids]}) ----
     async seenLoad(){ if(!uid) return {}; const s=await db.collection('seen').doc(uid).get(); return s.exists ? s.data() : {}; },
     seenAdd(subj,id,full){
